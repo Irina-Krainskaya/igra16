@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Интерактивная игра: Расставь блоки по местам (Блоки Дьенеша)</title>
+<style>
+  :root {
+    --bg-color: #f0f6fc;
+    --card-bg: #ffffff;
+    --primary: #1d4ed8;
+    --border-color: #94a3b8;
+    --header-bg: #e2e8f0;
+    --red: #ef4444;
+    --yellow: #eab308;
+    --blue: #2563eb;
+    --success: #16a34a;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body {
+    margin: 0;
+    padding: 12px;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: var(--bg-color);
+    color: #1e293b;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 10px;
+    max-width: 1000px;
+    width: 100%;
+  }
+
+  h1 {
+    margin: 0 0 4px 0;
+    font-size: clamp(1.2rem, 2.5vw, 1.75rem);
+    color: #1e3a8a;
+  }
+
+  .subtitle {
+    margin: 0 0 8px 0;
+    font-size: clamp(0.85rem, 1.5vw, 1rem);
+    color: #475569;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .btn {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, background-color 0.2s, box-shadow 0.2s;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+
+  .btn:active {
+    transform: scale(0.97);
+  }
+
+  .btn-reset {
+    background-color: #2563eb;
+    color: white;
+  }
+
+  .btn-reset:hover {
+    background-color: #1d4ed8;
+  }
+
+  .btn-hint {
+    background-color: #f59e0b;
+    color: white;
+  }
+
+  .btn-hint.active {
+    background-color: #d97706;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.25);
+  }
+
+  .stats {
+    background: white;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-weight: 700;
+    color: #1e3a8a;
+    border: 1px solid #cbd5e1;
+    font-size: 0.95rem;
+  }
+
+  .feedback-banner {
+    min-height: 28px;
+    font-weight: 600;
+    font-size: 1rem;
+    margin-bottom: 8px;
+    text-align: center;
+    padding: 4px 12px;
+    border-radius: 6px;
+    transition: opacity 0.2s;
+  }
+
+  .feedback-error {
+    color: #b91c1c;
+    background-color: #fee2e2;
+  }
+
+  .feedback-success {
+    color: #15803d;
+    background-color: #dcfce7;
+  }
+
+  .game-wrapper {
+    width: 100%;
+    max-width: 960px;
+    background: var(--card-bg);
+    border-radius: 14px;
+    padding: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    overflow-x: auto;
+  }
+
+  table.matrix {
+    width: 100%;
+    min-width: 650px;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  table.matrix th,
+  table.matrix td {
+    border: 2px solid #64748b;
+    text-align: center;
+    vertical-align: middle;
+    padding: 4px;
+  }
+
+  .corner-cell {
+    background-color: #f8fafc;
+    width: 13%;
+    font-size: 0.8rem;
+    color: #64748b;
+  }
+
+  .size-header {
+    background-color: #e0f2fe;
+    padding: 6px !important;
+  }
+
+  .size-header-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-weight: 700;
+    color: #0369a1;
+    font-size: 0.95rem;
+  }
+
+  .color-header {
+    background-color: #f8fafc;
+    height: 46px;
+  }
+
+  .shape-header {
+    background-color: #f1f5f9;
+    height: 76px;
+  }
+
+  .drop-cell {
+    height: 76px;
+    background-color: #ffffff;
+    cursor: pointer;
+    transition: background-color 0.2s, box-shadow 0.2s;
+    position: relative;
+  }
+
+  .drop-cell:hover {
+    background-color: #f1f5f9;
+  }
+
+  .drop-cell.drag-over {
+    background-color: #dbeafe;
+    box-shadow: inset 0 0 0 3px #3b82f6;
+  }
+
+  .drop-cell.hint-highlight {
+    background-color: #fef08a !important;
+    box-shadow: inset 0 0 0 3px #eab308;
+  }
+
+  .drop-cell.filled {
+    background-color: #f0fdf4;
+    cursor: default;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    50% { transform: translateX(6px); }
+    75% { transform: translateX(-4px); }
+  }
+
+  .shake {
+    animation: shake 0.35s ease-in-out;
+    background-color: #fee2e2 !important;
+  }
+
+  .bank-section {
+    width: 100%;
+    max-width: 960px;
+    margin-top: 14px;
+    background: var(--card-bg);
+    border-radius: 14px;
+    padding: 12px 16px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+  }
+
+  .bank-title {
+    font-weight: 700;
+    color: #1e3a8a;
+    margin-bottom: 10px;
+    font-size: 1rem;
+    text-align: center;
+  }
+
+  .pieces-bank {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    min-height: 82px;
+    align-items: center;
+  }
+
+  .piece-item {
+    width: 72px;
+    height: 72px;
+    border: 2px solid #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .piece-item:hover {
+    transform: translateY(-2px);
+    border-color: #3b82f6;
+    box-shadow: 0 4px 8px rgba(37, 99, 235, 0.15);
+  }
+
+  .piece-item:active {
+    cursor: grabbing;
+  }
+
+  .piece-item.selected {
+    border: 3px solid #2563eb;
+    background-color: #dbeafe;
+    transform: scale(1.06);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+  }
+
+  .win-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 16px;
+  }
+
+  .win-modal.show {
+    display: flex;
+  }
+
+  .win-card {
+    background: white;
+    border-radius: 18px;
+    padding: 28px 24px;
+    max-width: 420px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  }
+
+  .win-card h2 {
+    margin: 0 0 10px 0;
+    color: #15803d;
+    font-size: 1.6rem;
+  }
+
+  .win-card p {
+    margin: 0 0 20px 0;
+    color: #334155;
+    font-size: 1.05rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Интерактивная игра «Расставь блоки по местам»</h1>
+  <p class="subtitle">Определи форму (слева), размер (домик сверху) и цвет (облачко) и поставь нужный блок Дьенеша в клеточку</p>
+  <div class="controls">
+    <div class="stats">Собрано: <span id="score">0</span> из 24</div>
+    <button class="btn btn-hint" id="hintBtn" onclick="toggleHint()">Подсказка: ВЫКЛ</button>
+    <button class="btn btn-reset" onclick="initGame()">Начать заново</button>
+  </div>
+  <div id="feedback" class="feedback-banner"></div>
+</header>
+
+<div class="game-wrapper">
+  <table class="matrix" id="matrixTable">
+    <thead>
+      <tr>
+        <th rowspan="2" class="corner-cell">Форма /<br>Размер и цвет</th>
+        <th colspan="3" class="size-header">
+          <div class="size-header-content">
+            <svg width="24" height="24" viewBox="0 0 40 40">
+              <polygon points="20,6 6,20 34,20" fill="#f97316" stroke="#9a3412" stroke-width="2"/>
+              <rect x="10" y="20" width="20" height="16" fill="#fde047" stroke="#854d0e" stroke-width="2"/>
+              <rect x="17" y="26" width="6" height="10" fill="#9a3412"/>
+            </svg>
+            <span>Маленькие</span>
+          </div>
+        </th>
+        <th colspan="3" class="size-header">
+          <div class="size-header-content">
+            <svg width="36" height="36" viewBox="0 0 40 40">
+              <polygon points="20,2 2,18 38,18" fill="#f97316" stroke="#9a3412" stroke-width="2"/>
+              <rect x="6" y="18" width="28" height="20" fill="#fde047" stroke="#854d0e" stroke-width="2"/>
+              <rect x="16" y="25" width="8" height="13" fill="#9a3412"/>
+            </svg>
+            <span>Большие</span>
+          </div>
+        </th>
+      </tr>
+      <tr>
+        <th class="color-header" title="Красный">
+          <svg width="46" height="30" viewBox="0 0 60 38">
+            <path d="M16,30 H44 A10,10 0 0,0 44,10 A14,14 0 0,0 18,12 A9,9 0 0,0 16,30 Z" fill="#ef4444" stroke="#991b1b" stroke-width="2"/>
+          </svg>
+        </th>
+        <th class="color-header" title="Жёлтый">
+          <svg width="46" height="30" viewBox="0 0 60 38">
+            <path d="M16,30 H44 A10,10 0 0,0 44,10 A14,14 0 0,0 18,12 A9,9 0 0,0 16,30 Z" fill="#eab308" stroke="#854d0e" stroke-width="2"/>
+          </svg>
+        </th>
+        <th class="color-header" title="Синий">
+          <svg width="46" height="30" viewBox="0 0 60 38">
+            <path d="M16,30 H44 A10,10 0 0,0 44,10 A14,14 0 0,0 18,12 A9,9 0 0,0 16,30 Z" fill="#2563eb" stroke="#1e3a8a" stroke-width="2"/>
+          </svg>
+        </th>
+        <th class="color-header" title="Красный">
+          <svg width="46" height="30" viewBox="0 0 60 38">
+            <path d="M16,30 H44 A10,10 0 0,0 44,10 A14,14 0 0,0 18,12 A9,9 0 0,0 16,30 Z" fill="#ef4444" stroke="#991b1b" stroke-width="2"/>
+          </svg>
+        </th>
+        <th class="color-header" title="Жёлтый">
+          <svg width="46" height="30" viewBox="0 0 60 38">
+            <path d="M16,30 H44 A10,10 0 0,0 44,10 A14,14 0 0,0 18,12 A9,9 0 0,0 16,30 Z" fill="#eab308" stroke="#854d0e" stroke-width="2"/>
+          </svg>
+        </th>
+        <th class="color-header" title="Синий">
+          <svg width="46" height="30" viewBox="0 0 60 38">
+            <path d="M16,30 H44 A10,10 0 0,0 44,10 A14,14 0 0,0 18,12 A9,9 0 0,0 16,30 Z" fill="#2563eb" stroke="#1e3a8a" stroke-width="2"/>
+          </svg>
+        </th>
+      </tr>
+    </thead>
+    <tbody id="matrixBody"></tbody>
+  </table>
+</div>
+
+<div class="bank-section">
+  <div class="bank-title">Блоки Дьенеша (перетащи фигуру мышкой или нажми на фигуру, а затем на клеточку):</div>
+  <div class="pieces-bank" id="piecesBank"></div>
+</div>
+
+<div class="win-modal" id="winModal">
+  <div class="win-card">
+    <h2>Молодец!</h2>
+    <p>Все 24 блока Дьенеша расставлены по своим местам правильно!</p>
+    <button class="btn btn-reset" onclick="initGame()">Сыграть ещё раз</button>
+  </div>
+</div>
+
+<script>
+  const SHAPES = [
+    { id: 'square', name: 'Квадрат' },
+    { id: 'rectangle', name: 'Прямоугольник' },
+    { id: 'triangle', name: 'Треугольник' },
+    { id: 'circle', name: 'Круг' }
+  ];
+
+  const SIZES = ['small', 'large'];
+  const COLORS = [
+    { id: 'red', fill: '#ef4444', stroke: '#991b1b', name: 'красный' },
+    { id: 'yellow', fill: '#eab308', stroke: '#854d0e', name: 'жёлтый' },
+    { id: 'blue', fill: '#2563eb', stroke: '#1e3a8a', name: 'синий' }
+  ];
+
+  let selectedPieceId = null;
+  let hintEnabled = false;
+  let placedCount = 0;
+
+  function playTone(type) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      if (type === 'success') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+        osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.25);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.25);
+      } else if (type === 'error') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(200, ctx.currentTime);
+        osc.frequency.setValueAtTime(150, ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.25);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.25);
+      } else if (type === 'win') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+        osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.12);
+        osc.frequency.setValueAtTime(783.99, ctx.currentTime + 0.24);
+        osc.frequency.setValueAtTime(1046.5, ctx.currentTime + 0.36);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.6);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.6);
+      }
+    } catch (e) {}
+  }
+
+  function createShapeSVG(shape, size, colorObj) {
+    const isOutline = !colorObj;
+    const fill = isOutline ? '#cbd5e1' : colorObj.fill;
+    const stroke = isOutline ? '#475569' : colorObj.stroke;
+    const scale = size === 'small' ? 0.56 : 0.92;
+    const w = 64;
+    const h = 64;
+
+    let inner = '';
+    if (shape === 'square') {
+      const s = 44 * scale;
+      const x = (w - s) / 2;
+      const y = (h - s) / 2;
+      inner = `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>`;
+    } else if (shape === 'rectangle') {
+      const rw = 54 * scale;
+      const rh = 30 * scale;
+      const x = (w - rw) / 2;
+      const y = (h - rh) / 2;
+      inner = `<rect x="${x}" y="${y}" width="${rw}" height="${rh}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>`;
+    } else if (shape === 'triangle') {
+      const side = 50 * scale;
+      const triH = side * 0.866;
+      const x1 = w / 2;
+      const y1 = (h - triH) / 2;
+      const x2 = (w - side) / 2;
+      const y2 = y1 + triH;
+      const x3 = (w + side) / 2;
+      const y3 = y2;
+      inner = `<polygon points="${x1},${y1} ${x2},${y2} ${x3},${y3}" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    } else if (shape === 'circle') {
+      const r = 23 * scale;
+      inner = `<circle cx="${w / 2}" cy="${h / 2}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>`;
+    }
+
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${inner}</svg>`;
+  }
+
+  function showFeedback(text, type) {
+    const el = document.getElementById('feedback');
+    el.textContent = text;
+    el.className = 'feedback-banner ' + (type === 'error' ? 'feedback-error' : 'feedback-success');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => {
+      el.textContent = '';
+      el.className = 'feedback-banner';
+    }, 2200);
+  }
+
+  function toggleHint() {
+    hintEnabled = !hintEnabled;
+    const btn = document.getElementById('hintBtn');
+    btn.textContent = hintEnabled ? 'Подсказка: ВКЛ' : 'Подсказка: ВЫКЛ';
+    btn.classList.toggle('active', hintEnabled);
+    updateHintHighlight();
+  }
+
+  function updateHintHighlight() {
+    document.querySelectorAll('.drop-cell').forEach(cell => cell.classList.remove('hint-highlight'));
+    if (hintEnabled && selectedPieceId) {
+      const target = document.querySelector(`.drop-cell[data-expected="${selectedPieceId}"]`);
+      if (target && !target.classList.contains('filled')) {
+        target.classList.add('hint-highlight');
+      }
+    }
+  }
+
+  function selectPiece(pieceId) {
+    document.querySelectorAll('.piece-item').forEach(el => el.classList.remove('selected'));
+    if (selectedPieceId === pieceId) {
+      selectedPieceId = null;
+    } else {
+      selectedPieceId = pieceId;
+      const el = document.querySelector(`.piece-item[data-id="${pieceId}"]`);
+      if (el) el.classList.add('selected');
+    }
+    updateHintHighlight();
+  }
+
+  function attemptPlace(pieceId, cell) {
+    if (!pieceId || cell.classList.contains('filled')) return;
+
+    const expected = cell.dataset.expected;
+    const pieceEl = document.querySelector(`.piece-item[data-id="${pieceId}"]`);
+
+    if (pieceId === expected) {
+      cell.innerHTML = pieceEl.innerHTML;
+      cell.classList.add('filled');
+      pieceEl.remove();
+      selectedPieceId = null;
+      placedCount++;
+      document.getElementById('score').textContent = placedCount;
+      updateHintHighlight();
+      playTone('success');
+      showFeedback('Верно! Фигура на своём месте.', 'success');
+
+      if (placedCount === 24) {
+        playTone('win');
+        setTimeout(() => {
+          document.getElementById('winModal').classList.add('show');
+        }, 400);
+      }
+    } else {
+      playTone('error');
+      cell.classList.remove('shake');
+      void cell.offsetWidth;
+      cell.classList.add('shake');
+      showFeedback('Не подходит! Проверь форму, размер и цвет.', 'error');
+    }
+  }
+
+  function initGame() {
+    placedCount = 0;
+    selectedPieceId = null;
+    document.getElementById('score').textContent = '0';
+    document.getElementById('winModal').classList.remove('show');
+    document.getElementById('feedback').textContent = '';
+    document.getElementById('feedback').className = 'feedback-banner';
+
+    const tbody = document.getElementById('matrixBody');
+    tbody.innerHTML = '';
+
+    SHAPES.forEach(shape => {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.className = 'shape-header';
+      th.title = shape.name;
+      th.innerHTML = createShapeSVG(shape.id, 'large', null);
+      tr.appendChild(th);
+
+      SIZES.forEach(size => {
+        COLORS.forEach(color => {
+          const td = document.createElement('td');
+          td.className = 'drop-cell';
+          const expectedId = `${shape.id}_${size}_${color.id}`;
+          td.dataset.expected = expectedId;
+
+          td.addEventListener('click', () => {
+            if (selectedPieceId) {
+              attemptPlace(selectedPieceId, td);
+            }
+          });
+
+          td.addEventListener('dragover', e => {
+            e.preventDefault();
+            if (!td.classList.contains('filled')) {
+              td.classList.add('drag-over');
+            }
+          });
+
+          td.addEventListener('dragleave', () => {
+            td.classList.remove('drag-over');
+          });
+
+          td.addEventListener('drop', e => {
+            e.preventDefault();
+            td.classList.remove('drag-over');
+            const draggedId = e.dataTransfer.getData('text/plain') || selectedPieceId;
+            attemptPlace(draggedId, td);
+          });
+
+          tr.appendChild(td);
+        });
+      });
+
+      tbody.appendChild(tr);
+    });
+
+    const allPieces = [];
+    SHAPES.forEach(shape => {
+      SIZES.forEach(size => {
+        COLORS.forEach(color => {
+          allPieces.push({
+            id: `${shape.id}_${size}_${color.id}`,
+            shape: shape.id,
+            size: size,
+            color: color
+          });
+        });
+      });
+    });
+
+    for (let i = allPieces.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [allPieces[i], allPieces[j]] = [allPieces[j], allPieces[i]];
+    }
+
+    const bank = document.getElementById('piecesBank');
+    bank.innerHTML = '';
+
+    allPieces.forEach(p => {
+      const div = document.createElement('div');
+      div.className = 'piece-item';
+      div.dataset.id = p.id;
+      div.draggable = true;
+      div.innerHTML = createShapeSVG(p.shape, p.size, p.color);
+
+      div.addEventListener('click', () => selectPiece(p.id));
+      div.addEventListener('dragstart', e => {
+        selectedPieceId = p.id;
+        selectPiece(p.id);
+        e.dataTransfer.setData('text/plain', p.id);
+      });
+
+      bank.appendChild(div);
+    });
+  }
+
+  initGame();
+</script>
+</body>
+</html>
